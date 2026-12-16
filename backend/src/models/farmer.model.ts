@@ -2,6 +2,8 @@ import { Schema, model, type Document } from 'mongoose';
 
 export type FarmType = 'Boiler' | 'Layer' | 'Integration';
 export type FarmingExperience = 'Existing Farm' | 'Planning a New Farm';
+export type RegistrationLanguage = 'en' | 'te';
+export type NotificationStatus = 'pending' | 'sent' | 'failed' | 'not_configured';
 
 export interface FarmerDocument extends Document {
   farmerId: string;
@@ -30,6 +32,13 @@ export interface FarmerDocument extends Document {
     planningTimeline?: string;
   };
   confirmationAccepted: boolean;
+  preferredLanguage: RegistrationLanguage;
+  whatsappNotification: {
+    status: NotificationStatus;
+    attempts: number;
+    lastAttemptAt?: Date;
+    lastError?: string;
+  };
   addedBy: string;
   createdAt: Date;
   updatedAt: Date;
@@ -66,6 +75,13 @@ const farmerSchema = new Schema<FarmerDocument>({
   farmingExperience: { type: String, enum: ['Existing Farm', 'Planning a New Farm'], required: true },
   farmDetails: { type: farmDetailsSchema, required: true },
   confirmationAccepted: { type: Boolean, required: true, validate: { validator: (value: boolean) => value === true, message: 'Confirmation is required' } },
+  preferredLanguage: { type: String, enum: ['en', 'te'], default: 'en' },
+  whatsappNotification: {
+    status: { type: String, enum: ['pending', 'sent', 'failed', 'not_configured'], default: 'not_configured' },
+    attempts: { type: Number, default: 0 },
+    lastAttemptAt: { type: Date },
+    lastError: { type: String, maxlength: 500 },
+  },
   addedBy: { type: String, required: true, default: 'Self', immutable: true },
 }, {
   timestamps: true,

@@ -1,54 +1,70 @@
 import { env } from '../config/env';
-import { normalizePhone } from './farmer.service';
+import { FarmerModel, type NotificationStatus, type RegistrationLanguage } from '../models/farmer.model';
 
-export type WhatsAppDeliveryStatus = 'sent' | 'not_configured' | 'failed';
-
-interface RegistrationConfirmation {
+interface RegistrationNotification {
+  farmerId: string;
   name: string;
   phoneNumber: string;
-  farmerId: string;
-  language: 'en' | 'te';
+  village: string;
+  district: string;
+  language: RegistrationLanguage;
 }
 
-/** Sends an approved WhatsApp template after a farmer has been saved. */
-export async function sendRegistrationConfirmation(input: RegistrationConfirmation): Promise<WhatsAppDeliveryStatus> {
-  const { WHATSAPP_ACCESS_TOKEN, WHATSAPP_PHONE_NUMBER_ID, WHATSAPP_REGISTRATION_TEMPLATE_NAME } = env;
-  if (!WHATSAPP_ACCESS_TOKEN || !WHATSAPP_PHONE_NUMBER_ID || !WHATSAPP_REGISTRATION_TEMPLATE_NAME) return 'not_configured';
+/** Queue a notification after persistence. n8n owns the WhatsApp Cloud API call. */
+export async function enqueueRegistrationConfirmation(input: RegistrationNotification): Promise<NotificationStatus> {
+  const settings = env;
+  if (!settings.N8N_FARMER_WEBHOOK_URL || !settings.N8N_WEBHOOK_SECRET) {
+    await saveStatus(input.farmerId, 'not_configured');
+    return 'not_configured';
+  }
 
-  const languageCode = input.language === 'te' ? env.WHATSAPP_TEMPLATE_LANGUAGE_TE : env.WHATSAPP_TEMPLATE_LANGUAGE_EN;
-  const recipient = `91${normalizePhone(input.phoneNumber)}`;
-  const endpoint = `https://graph.facebook.com/${env.WHATSAPP_GRAPH_API_VERSION}/${encodeURIComponent(WHATSAPP_PHONE_NUMBER_ID)}/messages`;
+  const requestPayload = {
+    event: 'farmer.registration.completed',
+    idempotencyKey: `farmer-registration:${input.farmerId}`,
+    farmer: {
+      farmerName: input.name,
+      mobileNumber: `91${input.phoneNumber.replace(/\D/g, '')}`,
+      registrationId: input.farmerId,
+      village: input.village,
+      district: input.district,
+      language: input.language,
+    },
+  };
+
   try {
-    const response = await fetch(endpoint, {
+    const response = await fetch(settings.N8N_FARMER_WEBHOOK_URL, {
       method: 'POST',
-      headers: { Authorization: `Bearer ${WHATSAPP_ACCESS_TOKEN}`, 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', 'X-Webhook-Secret': settings.N8N_WEBHOOK_SECRET },
+      body: JSON.stringify(requestPayload),
       signal: AbortSignal.timeout(10_000),
-      body: JSON.stringify({
-        messaging_product: 'whatsapp',
-        recipient_type: 'individual',
-        to: recipient,
-        type: 'template',
-        template: {
-          name: WHATSAPP_REGISTRATION_TEMPLATE_NAME,
-          language: { code: languageCode },
-          components: [{
-            type: 'body',
-            parameters: [
-              { type: 'text', text: input.name },
-              { type: 'text', text: input.farmerId },
-            ],
-          }],
-        },
-      }),
     });
-
     if (!response.ok) {
-      console.error('WhatsApp registration confirmation was rejected by the provider.', { status: response.status });
+      const status = response.status;
+      console.error('n8n farmer notification webhook rejected the request.', { farmerId: input.farmerId, status });
+      await saveStatus(input.farmerId, 'failed', `n8n returned HTTP ${status}`);
       return 'failed';
     }
+    await saveStatus(input.farmerId, 'sent');
     return 'sent';
   } catch (error) {
-    console.error('WhatsApp registration confirmation could not be sent.', { error: error instanceof Error ? error.name : 'UnknownError' });
+    const reason = error instanceof Error ? error.name : 'UnknownError';
+    console.error('Could not submit farmer notification to n8n.', { farmerId: input.farmerId, error: reason });
+    await saveStatus(input.farmerId, 'failed', reason);
     return 'failed';
+  }
+}
+
+async function saveStatus(farmerId: string, status: NotificationStatus, error?: string): Promise<void> {
+  try {
+    await FarmerModel.updateOne({ farmerId }, {
+      $set: {
+        'whatsappNotification.status': status,
+        'whatsappNotification.lastError': error ? error.slice(0, 500) : null,
+      },
+      $inc: { 'whatsappNotification.attempts': 1 },
+      $currentDate: { 'whatsappNotification.lastAttemptAt': true },
+    }).exec();
+  } catch (persistError) {
+    console.error('Could not save farmer notification status.', { farmerId, error: persistError instanceof Error ? persistError.name : 'UnknownError' });
   }
 }

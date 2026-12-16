@@ -2,8 +2,8 @@ import type { NextFunction, Request, Response } from 'express';
 import { AppError } from '../middleware/errorHandler';
 import * as farmerService from '../services/farmer.service';
 import type { CreateFarmerInput, UpdateFarmerInput } from '../types/farmer.types';
-import { checkDuplicates, createRegistration, getFarmerByFarmerId, type FarmerRegistrationInput } from '../services/farmer.service';
-import { sendRegistrationConfirmation } from '../services/whatsapp.service';
+import { checkDuplicates, createRegistration, getFarmerByFarmerId, getRegistrationNotification, type FarmerRegistrationInput } from '../services/farmer.service';
+import { enqueueRegistrationConfirmation } from '../services/whatsapp.service';
 
 /** Lists all farmers, with optional `region` query filtering. */
 export async function listFarmersHandler(
@@ -38,11 +38,13 @@ export async function registerFarmerHandler(req: Request, res: Response, next: N
   try {
     const input = req.body as FarmerRegistrationInput;
     const farmer = await createRegistration(input);
-    const whatsappStatus = await sendRegistrationConfirmation({
+    const whatsappStatus = await enqueueRegistrationConfirmation({
       name: farmer.name,
       phoneNumber: farmer.whatsappNumber,
       farmerId: farmer.farmerId,
-      language: req.body.preferredLanguage === 'te' ? 'te' : 'en',
+      village: farmer.address.village,
+      district: farmer.address.districtName,
+      language: farmer.preferredLanguage,
     });
     res.status(201).json({
       success: true,
@@ -56,7 +58,18 @@ export async function registerFarmerHandler(req: Request, res: Response, next: N
 export async function createAdminFarmerHandler(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
     const farmer = await createRegistration(req.body as FarmerRegistrationInput, 'Admin');
+    await enqueueRegistrationConfirmation({ name: farmer.name, phoneNumber: farmer.whatsappNumber, farmerId: farmer.farmerId, village: farmer.address.village, district: farmer.address.districtName, language: farmer.preferredLanguage });
     res.status(201).json({ success: true, farmerId: farmer.farmerId, message: 'Farmer record created successfully.' });
+  } catch (err) { next(err); }
+}
+
+export async function retryFarmerNotificationHandler(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const notification = await getRegistrationNotification(req.params.farmerId);
+    if (!notification) throw new AppError('Farmer not found', 404);
+    if (notification.status === 'sent') throw new AppError('This farmer notification is already marked as sent.', 409);
+    const status = await enqueueRegistrationConfirmation(notification);
+    res.json({ success: true, status });
   } catch (err) { next(err); }
 }
 

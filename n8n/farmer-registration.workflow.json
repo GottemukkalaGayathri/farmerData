@@ -1,0 +1,135 @@
+{
+  "name": "Farmer Registration WhatsApp Confirmation",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "farmer-registration",
+        "responseMode": "responseNode",
+        "authentication": "headerAuth",
+        "options": {}
+      },
+      "id": "5f9a9e2b-514a-4d7c-8676-4b5a6a72a001",
+      "name": "Farmer Registration Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [240, 300],
+      "webhookId": "farmer-registration"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": { "caseSensitive": true, "typeValidation": "strict", "version": 2 },
+          "conditions": [
+            { "leftValue": "={{ $json.body.event }}", "rightValue": "farmer.registration.completed", "operator": { "type": "string", "operation": "equals" } },
+            { "leftValue": "={{ $json.body.idempotencyKey }}", "rightValue": "={{ 'farmer-registration:' + $json.body.farmer.registrationId }}", "operator": { "type": "string", "operation": "equals" } },
+            { "leftValue": "={{ $json.body.farmer.language }}", "rightValue": "={{ ['en', 'te'].includes($json.body.farmer.language) ? $json.body.farmer.language : '' }}", "operator": { "type": "string", "operation": "equals" } },
+            { "leftValue": "={{ $json.body.farmer.farmerName }}", "rightValue": "", "operator": { "type": "string", "operation": "notEmpty" } },
+            { "leftValue": "={{ $json.body.farmer.mobileNumber }}", "rightValue": "={{ /^91[6-9][0-9]{9}$/.test($json.body.farmer.mobileNumber) ? $json.body.farmer.mobileNumber : '' }}", "operator": { "type": "string", "operation": "equals" } },
+            { "leftValue": "={{ $json.body.farmer.registrationId }}", "rightValue": "", "operator": { "type": "string", "operation": "notEmpty" } },
+            { "leftValue": "={{ $json.body.farmer.village }}", "rightValue": "", "operator": { "type": "string", "operation": "notEmpty" } },
+            { "leftValue": "={{ $json.body.farmer.district }}", "rightValue": "", "operator": { "type": "string", "operation": "notEmpty" } }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "5f9a9e2b-514a-4d7c-8676-4b5a6a72a002",
+      "name": "Validate event and idempotency key",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [460, 300]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            { "id": "a", "name": "farmerName", "value": "={{ $json.body.farmer.farmerName }}", "type": "string" },
+            { "id": "b", "name": "mobileNumber", "value": "={{ $json.body.farmer.mobileNumber }}", "type": "string" },
+            { "id": "c", "name": "registrationId", "value": "={{ $json.body.farmer.registrationId }}", "type": "string" },
+            { "id": "d", "name": "village", "value": "={{ $json.body.farmer.village }}", "type": "string" },
+            { "id": "e", "name": "district", "value": "={{ $json.body.farmer.district }}", "type": "string" },
+            { "id": "f", "name": "language", "value": "={{ $json.body.farmer.language }}", "type": "string" }
+          ]
+        },
+        "options": {}
+      },
+      "id": "5f9a9e2b-514a-4d7c-8676-4b5a6a72a003",
+      "name": "Edit Farmer Fields",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [700, 200]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://graph.facebook.com/vXX.X/REPLACE_WITH_PHONE_NUMBER_ID/messages",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendHeaders": true,
+        "headerParameters": { "parameters": [{ "name": "Content-Type", "value": "application/json" }] },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ messaging_product: 'whatsapp', recipient_type: 'individual', to: $json.mobileNumber, type: 'template', template: { name: $json.language === 'te' ? 'farmer_registration_success_te' : 'farmer_registration_success_en', language: { code: $json.language === 'te' ? 'te' : 'en_US' }, components: [{ type: 'body', parameters: [{ type: 'text', text: $json.farmerName }, { type: 'text', text: $json.mobileNumber }, { type: 'text', text: $json.registrationId }, { type: 'text', text: $json.village }, { type: 'text', text: $json.district }] }] } }) }}",
+        "options": { "response": { "response": { "fullResponse": true } } }
+      },
+      "id": "5f9a9e2b-514a-4d7c-8676-4b5a6a72a004",
+      "name": "WhatsApp Business Cloud API",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [940, 200],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { success: true, registrationId: $('Edit Farmer Fields').item.json.registrationId, providerMessageId: $json.body?.messages?.[0]?.id ?? null } }}",
+        "options": { "responseCode": 200 }
+      },
+      "id": "5f9a9e2b-514a-4d7c-8676-4b5a6a72a005",
+      "name": "Respond Success",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [1200, 120]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { success: false, error: 'WhatsApp delivery failed. See the n8n execution for details.', registrationId: $('Edit Farmer Fields').item.json.registrationId } }}",
+        "options": { "responseCode": 502 }
+      },
+      "id": "5f9a9e2b-514a-4d7c-8676-4b5a6a72a006",
+      "name": "Respond WhatsApp Failure",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [1200, 300]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { success: false, error: 'Invalid farmer registration event.' } }}",
+        "options": { "responseCode": 400 }
+      },
+      "id": "5f9a9e2b-514a-4d7c-8676-4b5a6a72a007",
+      "name": "Respond Invalid Request",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [700, 440]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Farmer Registration Webhook": { "main": [[{ "node": "Validate event and idempotency key", "type": "main", "index": 0 }]] },
+    "Validate event and idempotency key": { "main": [[{ "node": "Edit Farmer Fields", "type": "main", "index": 0 }], [{ "node": "Respond Invalid Request", "type": "main", "index": 0 }]] },
+    "Edit Farmer Fields": { "main": [[{ "node": "WhatsApp Business Cloud API", "type": "main", "index": 0 }]] },
+    "WhatsApp Business Cloud API": { "main": [[{ "node": "Respond Success", "type": "main", "index": 0 }], [{ "node": "Respond WhatsApp Failure", "type": "main", "index": 0 }]] }
+  },
+  "active": false,
+  "settings": { "executionOrder": "v1", "saveDataErrorExecution": "all", "saveDataSuccessExecution": "none" },
+  "versionId": "5f9a9e2b-514a-4d7c-8676-4b5a6a72a008",
+  "meta": { "templateCredsSetupCompleted": false },
+  "tags": []
+}

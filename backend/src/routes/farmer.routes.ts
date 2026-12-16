@@ -8,6 +8,7 @@ import {
   getFarmerByRegistrationIdHandler,
   listFarmersHandler,
   registerFarmerHandler,
+  retryFarmerNotificationHandler,
   updateFarmerHandler,
 } from '../controllers/farmer.controller';
 import { validateBody } from '../middleware/validate';
@@ -66,6 +67,7 @@ export const farmerRouter = Router();
 
 farmerRouter.post('/register', validateBody(registerSchema), registerFarmerHandler);
 farmerRouter.post('/admin', requireAuth, requireRole('admin'), requirePasswordChanged, validateBody(registerSchema), createAdminFarmerHandler);
+farmerRouter.post('/:farmerId/notification/retry', requireAuth, requireRole('admin'), requirePasswordChanged, retryFarmerNotificationHandler);
 farmerRouter.get('/check-duplicate', (req, res, next) => {
   const parsed = duplicateQuerySchema.safeParse(req.query);
   if (!parsed.success) {

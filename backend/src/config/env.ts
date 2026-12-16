@@ -11,12 +11,8 @@ const envSchema = z.object({
   JWT_SECRET: z.string().min(32),
   JWT_EXPIRES_IN: z.enum(['1h', '4h', '8h', '12h', '24h']).default('8h'),
   FARMER_DATA_ACCESS_TOKEN: z.string().min(16).optional(),
-  WHATSAPP_ACCESS_TOKEN: z.string().min(1).optional(),
-  WHATSAPP_PHONE_NUMBER_ID: z.string().min(1).optional(),
-  WHATSAPP_REGISTRATION_TEMPLATE_NAME: z.string().min(1).optional(),
-  WHATSAPP_GRAPH_API_VERSION: z.string().regex(/^v\d+\.\d+$/).default('v27.0'),
-  WHATSAPP_TEMPLATE_LANGUAGE_EN: z.string().min(2).default('en_US'),
-  WHATSAPP_TEMPLATE_LANGUAGE_TE: z.string().min(2).default('te'),
+  N8N_FARMER_WEBHOOK_URL: z.string().url().optional(),
+  N8N_WEBHOOK_SECRET: z.string().min(24).optional(),
 }).superRefine((value, context) => {
   if (value.NODE_ENV === 'production' && value.JWT_SECRET.toLowerCase().includes('replace-with')) {
     context.addIssue({ code: z.ZodIssueCode.custom, path: ['JWT_SECRET'], message: 'JWT_SECRET must be replaced with a secure random secret.' });
@@ -24,9 +20,8 @@ const envSchema = z.object({
   if (value.NODE_ENV === 'production' && !value.FARMER_DATA_ACCESS_TOKEN) {
     context.addIssue({ code: z.ZodIssueCode.custom, path: ['FARMER_DATA_ACCESS_TOKEN'], message: 'FARMER_DATA_ACCESS_TOKEN must be configured in production.' });
   }
-  const whatsappSettings = [value.WHATSAPP_ACCESS_TOKEN, value.WHATSAPP_PHONE_NUMBER_ID, value.WHATSAPP_REGISTRATION_TEMPLATE_NAME];
-  if (whatsappSettings.some(Boolean) && !whatsappSettings.every(Boolean)) {
-    context.addIssue({ code: z.ZodIssueCode.custom, path: ['WHATSAPP_ACCESS_TOKEN'], message: 'Configure WHATSAPP_ACCESS_TOKEN, WHATSAPP_PHONE_NUMBER_ID, and WHATSAPP_REGISTRATION_TEMPLATE_NAME together.' });
+  if (Boolean(value.N8N_FARMER_WEBHOOK_URL) !== Boolean(value.N8N_WEBHOOK_SECRET)) {
+    context.addIssue({ code: z.ZodIssueCode.custom, path: ['N8N_FARMER_WEBHOOK_URL'], message: 'Configure N8N_FARMER_WEBHOOK_URL and N8N_WEBHOOK_SECRET together.' });
   }
 });
 

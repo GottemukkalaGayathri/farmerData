@@ -65,7 +65,7 @@ The seeded account signs in at `/login` with `admin@gmail.com` and the initial p
 
 Backend configuration is documented in `backend/.env.example`: `NODE_ENV`, `PORT`, `MONGODB_URI`, `CORS_ORIGIN`, `JWT_SECRET`, `JWT_EXPIRES_IN`, and `FARMER_DATA_ACCESS_TOKEN`. Generate unique random secrets for `JWT_SECRET` and `FARMER_DATA_ACCESS_TOKEN`. Frontend API configuration is in `frontend/.env.example` as `VITE_API_BASE_URL`.
 
-To send WhatsApp registration confirmations, configure `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, and `WHATSAPP_REGISTRATION_TEMPLATE_NAME` in `backend/.env`. The template must be approved by Meta and have two body text variables in this order: farmer name (`{{1}}`) and Farmer ID (`{{2}}`). Configure the English and Telugu template language codes with `WHATSAPP_TEMPLATE_LANGUAGE_EN` and `WHATSAPP_TEMPLATE_LANGUAGE_TE`. The registration form's selected language determines which approved template language is used. If WhatsApp is not configured or the provider rejects a send, farmer registration remains saved and the success screen reports that the confirmation was not sent.
+To send WhatsApp registration confirmations through n8n, configure `N8N_FARMER_WEBHOOK_URL` and `N8N_WEBHOOK_SECRET` in `backend/.env`. Import and configure [`n8n/farmer-registration.workflow.json`](n8n/farmer-registration.workflow.json) using the steps in [`n8n/README.md`](n8n/README.md). The selected registration language is persisted and passed to n8n. Notification status and attempts are stored on each farmer and shown in the admin farmer directory. Registration remains successful if n8n is unavailable; failed notifications can be retried by an admin.
 
 ## API Overview
 
