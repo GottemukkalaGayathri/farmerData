@@ -1,0 +1,38 @@
+:root {
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  line-height: 1.5;
+  color: #102a43;
+  background-color: #f8fafc;
+}
+
+html:has(.registration-page) {
+  background: #f4f5f0;
+}
+
+body:has(.registration-page) {
+  min-width: 320px;
+  background: #f4f5f0;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+}
+
+button {
+  padding: 0.45rem 0.9rem;
+  border: 1px solid #1f4d2e;
+  border-radius: 6px;
+  background-color: #1f4d2e;
+  color: #ffffff;
+  font: inherit;
+  cursor: pointer;
+}
+
+button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
