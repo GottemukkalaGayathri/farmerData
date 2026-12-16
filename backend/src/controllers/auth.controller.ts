@@ -5,11 +5,15 @@ import { AppError } from '../middleware/errorHandler';
 import { env } from '../config/env';
 
 const COOKIE_NAME = 'farmersdata_auth';
-const COOKIE_OPTIONS = {
+const isProduction = env.NODE_ENV === 'production';
+const COOKIE_BASE_OPTIONS = {
   httpOnly: true,
-  secure: process.env.NODE_ENV === 'production',
-  sameSite: 'strict' as const,
+  secure: isProduction,
+  sameSite: (isProduction ? 'none' : 'lax') as 'none' | 'lax',
   path: '/api',
+};
+const COOKIE_OPTIONS = {
+  ...COOKIE_BASE_OPTIONS,
   maxAge: Number(env.JWT_EXPIRES_IN.slice(0, -1)) * 60 * 60 * 1000,
 };
 
@@ -26,7 +30,7 @@ export async function logoutHandler(_req: Request, res: Response, next: NextFunc
   try {
     const user = res.locals.authUser;
     if (user) await UserModel.updateOne({ _id: user._id, tokenVersion: user.tokenVersion }, { $inc: { tokenVersion: 1 } }).exec();
-    res.clearCookie(COOKIE_NAME, { httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: 'strict', path: '/api' });
+    res.clearCookie(COOKIE_NAME, COOKIE_BASE_OPTIONS);
     res.setHeader('Cache-Control', 'no-store');
     res.json({ success: true, message: 'You have been logged out.' });
   } catch (error) { next(error); }

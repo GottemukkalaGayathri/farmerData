@@ -1,4 +1,4 @@
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '/api';
+const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '/api').replace(/\/+$/, '');
 
 export class ApiError extends Error {
   public readonly status: number;
@@ -15,7 +15,7 @@ export class ApiError extends Error {
 /** Sends a typed HTTP request to the backend API. */
 export async function apiRequest<T>(path: string, init?: RequestInit): Promise<T> {
   const controller = new AbortController();
-  const timeout = window.setTimeout(() => controller.abort(), 15000);
+  const timeout = window.setTimeout(() => controller.abort(), 45000);
   let response: Response;
   try {
     response = await fetch(`${API_BASE_URL}${path}`, {

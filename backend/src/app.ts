@@ -8,9 +8,11 @@ import { apiRouter } from './routes';
 /** Creates and configures the Express application instance. */
 export function createApp() {
   const app = express();
+  const allowedOrigins = env.CORS_ORIGIN.split(',').map((origin) => origin.trim()).filter(Boolean);
 
+  app.set('trust proxy', 1);
   app.use(helmet());
-  app.use(cors({ origin: env.CORS_ORIGIN, credentials: true }));
+  app.use(cors({ origin: allowedOrigins.length <= 1 ? allowedOrigins[0] : allowedOrigins, credentials: true }));
   app.use(express.json());
 
   app.use('/api', apiRouter);
