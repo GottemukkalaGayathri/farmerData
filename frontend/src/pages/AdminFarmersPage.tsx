@@ -8,7 +8,7 @@ type Farmer = {
   farmerId: string; name: string; phoneNumber: string; whatsappNumber: string; email?: string;
   region: string; district: string; mandal: string; village: string; farmingExperience: string;
   farmType: FarmType; capacity: number; planningTimeline?: string; addedBy: string; createdAt: string;
-  whatsappNotification?: { status: 'pending' | 'sent' | 'failed' | 'not_configured'; attempts: number };
+  whatsappNotification?: { status: 'pending' | 'sent' | 'failed' | 'not_configured' | 'skipped'; attempts: number };
 };
 type Locations = {
   states: Array<{ id: string; name: string }>;
@@ -102,7 +102,7 @@ export function AdminFarmersPage() {
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); setFormError('');
     if (!/^\d{10}$/.test(form.phoneNumber)) { setFormError('Phone number must contain exactly 10 digits.'); return; }
-    if (!/^\d{10}$/.test(form.whatsappNumber)) { setFormError('WhatsApp number must contain exactly 10 digits.'); return; }
+    if (form.whatsappNumber && !/^\d{10}$/.test(form.whatsappNumber)) { setFormError('WhatsApp number must contain exactly 10 digits.'); return; }
     if (!form.experience || !form.farmType) { setFormError('Choose the farming experience and farm type.'); return; }
     if (!Number.isSafeInteger(Number(form.capacity)) || Number(form.capacity) <= 0) { setFormError('Capacity must be a positive whole number.'); return; }
     if (form.farmType === 'Boiler' && !form.shedType) { setFormError('Choose a shed type for Boiler farms.'); return; }
@@ -113,7 +113,7 @@ export function AdminFarmersPage() {
       const response = await apiRequest<{ farmerId: string; message: string }>('/farmers/admin', {
         method: 'POST',
         body: JSON.stringify({
-          farmerName: form.farmerName.trim(), phoneNumber: form.phoneNumber, whatsappNumber: form.whatsappNumber,
+          farmerName: form.farmerName.trim(), phoneNumber: form.phoneNumber, whatsappNumber: form.whatsappNumber || undefined,
           email: form.email.trim() || undefined,
           address: {
             stateId: form.stateId, stateName: locations?.states.find((item) => item.id === form.stateId)?.name,
@@ -179,7 +179,7 @@ export function AdminFarmersPage() {
         <section className="farmer-form-section"><div className="farmer-form-grid">
           <label>Farmer name <b>*</b><input autoComplete="name" maxLength={120} required value={form.farmerName} onChange={(event) => update('farmerName', event.target.value)} /></label>
           <label>Phone number <b>*</b><input type="tel" inputMode="numeric" maxLength={10} required value={form.phoneNumber} onChange={(event) => update('phoneNumber', event.target.value.replace(/\D/g, '').slice(0, 10))} /></label>
-          <label>WhatsApp number <b>*</b><input type="tel" inputMode="numeric" maxLength={10} required value={form.whatsappNumber} onChange={(event) => update('whatsappNumber', event.target.value.replace(/\D/g, '').slice(0, 10))} /></label>
+          <label>WhatsApp number <span>(optional)</span><input type="tel" inputMode="numeric" maxLength={10} value={form.whatsappNumber} onChange={(event) => update('whatsappNumber', event.target.value.replace(/\D/g, '').slice(0, 10))} /></label>
           <label>Email <span>(optional)</span><input type="email" value={form.email} onChange={(event) => update('email', event.target.value)} /></label>
         </div></section>
         <section className="farmer-form-section"><div className="farmer-form-grid">

@@ -18,7 +18,11 @@ export function App() {
   if (path === '/admin/farmers') return <AdminFarmersPage />;
   if (path === '/admin/change-password') return <ChangePasswordPage />;
   if (path === '/access-denied') return <AccessDeniedPage />;
-  if (path === '/admin/dashboard' || path === '/') return <AdminDashboardPage />;
+  if (path === '/') {
+    window.location.replace('/login');
+    return null;
+  }
+  if (path === '/admin/dashboard') return <AdminDashboardPage />;
   window.location.replace('/admin/dashboard');
   return null;
 }

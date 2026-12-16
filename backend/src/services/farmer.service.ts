@@ -93,7 +93,7 @@ export async function checkDuplicates(input: { phoneNumber?: string; whatsappNum
 export interface FarmerRegistrationInput {
   farmerName: string;
   phoneNumber: string;
-  whatsappNumber: string;
+  whatsappNumber?: string;
   email?: string;
   address: { stateId: string; stateName: string; districtId: string; districtName: string; mandalId: string; mandalName: string; village: string };
   farmingExperience: FarmingExperience;
@@ -126,10 +126,10 @@ function duplicateError(keyPattern?: Record<string, unknown>): AppError {
 
 export async function createRegistration(input: FarmerRegistrationInput, addedBy: 'Self' | 'Admin' = 'Self'): Promise<FarmerDocument> {
   const phoneNumber = normalizePhone(input.phoneNumber);
-  const whatsappNumber = normalizePhone(input.whatsappNumber);
+  const whatsappNumber = input.whatsappNumber ? normalizePhone(input.whatsappNumber) : undefined;
   const email = normalizeEmail(input.email);
   if (!/^\d{10}$/.test(phoneNumber)) throw new AppError('Phone number must contain exactly 10 digits.', 400);
-  if (!/^\d{10}$/.test(whatsappNumber)) throw new AppError('WhatsApp number must contain exactly 10 digits.', 400);
+  if (whatsappNumber && !/^\d{10}$/.test(whatsappNumber)) throw new AppError('WhatsApp number must contain exactly 10 digits.', 400);
   if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new AppError('Enter a valid email address.', 400);
   if (!Number.isSafeInteger(input.farmDetails.capacity) || input.farmDetails.capacity <= 0) throw new AppError('Capacity must be a positive whole number.', 400);
   if (input.farmDetails.farmType === 'Boiler' && !input.farmDetails.shedType) throw new AppError('Shed type is required for Boiler farms.', 400);
@@ -150,7 +150,7 @@ export async function createRegistration(input: FarmerRegistrationInput, addedBy
       farmerId,
       name: input.farmerName.trim(),
       phoneNumber,
-      whatsappNumber,
+      ...(whatsappNumber ? { whatsappNumber } : {}),
       ...(email ? { email } : {}),
       contactPhone: phoneNumber,
       address: input.address,
@@ -158,7 +158,7 @@ export async function createRegistration(input: FarmerRegistrationInput, addedBy
       farmDetails: input.farmDetails,
       confirmationAccepted: true,
       preferredLanguage: input.preferredLanguage ?? 'en',
-      whatsappNotification: { status: 'pending', attempts: 0 },
+      whatsappNotification: { status: whatsappNumber ? 'pending' : 'skipped', attempts: 0 },
       addedBy,
     });
   } catch (error) {
@@ -170,7 +170,7 @@ export async function createRegistration(input: FarmerRegistrationInput, addedBy
   }
 }
 
-export async function getRegistrationNotification(farmerId: string): Promise<{ farmerId: string; name: string; phoneNumber: string; village: string; district: string; language: 'en' | 'te'; status: string } | null> {
+export async function getRegistrationNotification(farmerId: string): Promise<{ farmerId: string; name: string; phoneNumber?: string; village: string; district: string; language: 'en' | 'te'; status: string } | null> {
   const farmer = await FarmerModel.findOne({ farmerId: farmerId.trim().toUpperCase() }).select('farmerId name whatsappNumber address.village address.districtName preferredLanguage whatsappNotification.status').lean().exec();
   if (!farmer) return null;
   return { farmerId: farmer.farmerId, name: farmer.name, phoneNumber: farmer.whatsappNumber, village: farmer.address.village, district: farmer.address.districtName, language: farmer.preferredLanguage ?? 'en', status: farmer.whatsappNotification?.status ?? 'not_configured' };

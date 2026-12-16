@@ -20,7 +20,7 @@ const emailSchema = z.string().trim().toLowerCase().email('Enter a valid email a
 const registerSchema = z.object({
   farmerName: z.string().trim().min(1, 'Farmer name is required').max(120),
   phoneNumber: phoneSchema,
-  whatsappNumber: phoneSchema,
+  whatsappNumber: phoneSchema.optional().or(z.literal('')),
   email: emailSchema,
   address: z.object({
     stateId: z.string().trim().min(1), stateName: z.string().trim().min(1),

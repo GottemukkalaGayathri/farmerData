@@ -35,7 +35,7 @@ function validate(form: RegistrationForm): Errors {
   const errors: Errors = {};
   if (!form.farmerName.trim()) errors.farmerName = 'errorFarmerName';
   if (!/^\d{10}$/.test(form.phoneNumber)) errors.phoneNumber = 'errorPhone';
-  if (!/^\d{10}$/.test(form.whatsappNumber)) errors.whatsappNumber = 'errorWhatsapp';
+  if (form.whatsappNumber && !/^\d{10}$/.test(form.whatsappNumber)) errors.whatsappNumber = 'errorWhatsapp';
   if (form.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)) errors.email = 'errorEmail';
   if (!form.stateId) errors.stateId = 'errorState';
   if (!form.districtId) errors.districtId = 'errorDistrict';
@@ -85,7 +85,7 @@ export function FarmerRegistrationPage() {
   const [dataset, setDataset] = useState<LocationDataset | null>(null);
   const [locationsLoading, setLocationsLoading] = useState(true);
   const [locationsError, setLocationsError] = useState(false);
-  const [registrationResult, setRegistrationResult] = useState<{ farmerId: string; whatsappStatus: 'sent' | 'not_configured' | 'failed' } | null>(null);
+  const [registrationResult, setRegistrationResult] = useState<{ farmerId: string; whatsappStatus: 'sent' | 'not_configured' | 'failed' | 'skipped' } | null>(null);
 
   function changeLanguage(nextLanguage: RegistrationLanguage) {
     setLanguage(nextLanguage);
@@ -164,10 +164,10 @@ export function FarmerRegistrationPage() {
     }
     setSubmitting(true); setNotice(null);
     try {
-      const response = await apiRequest<{ farmerId: string; message: string; whatsappConfirmation?: { status: 'sent' | 'not_configured' | 'failed' } }>('/farmers/register', {
+      const response = await apiRequest<{ farmerId: string; message: string; whatsappConfirmation?: { status: 'sent' | 'not_configured' | 'failed' | 'skipped' } }>('/farmers/register', {
         method: 'POST',
         body: JSON.stringify({
-          farmerName: form.farmerName.trim(), phoneNumber: form.phoneNumber, whatsappNumber: form.whatsappNumber,
+          farmerName: form.farmerName.trim(), phoneNumber: form.phoneNumber, whatsappNumber: form.whatsappNumber || undefined,
           email: form.email.trim() || undefined,
           address: { stateId: form.stateId, stateName: dataset?.states.find((item) => item.id === form.stateId)?.name, districtId: form.districtId, districtName: districts.find((item) => item.id === form.districtId)?.name, mandalId: form.mandalId, mandalName: mandals.find((item) => item.id === form.mandalId)?.name, village: form.village.trim() },
           farmingExperience: form.farmStatus === 'existing' ? 'Existing Farm' : 'Planning a New Farm',
@@ -218,7 +218,7 @@ export function FarmerRegistrationPage() {
         </aside>
 
         <section className="registration-main">
-          {registrationResult ? <div className="registration-success" role="status"><span className="success-seal">✓</span><div className="eyebrow form-eyebrow">{t.registrationComplete}</div><h2>{t.successTitle}</h2><p>{t.successDescription}</p><p className={`whatsapp-confirmation whatsapp-confirmation-${registrationResult.whatsappStatus}`}>{registrationResult.whatsappStatus === 'sent' ? '✓' : 'i'} <span>{t[registrationResult.whatsappStatus === 'sent' ? 'whatsappConfirmationSent' : registrationResult.whatsappStatus === 'failed' ? 'whatsappConfirmationFailed' : 'whatsappConfirmationNotConfigured']}</span></p><div className="farmer-id-card"><span>{t.farmerIdLabel}</span><strong>{registrationResult.farmerId}</strong><small>{t.keepId}</small></div><button className="button-submit" type="button" onClick={() => { setRegistrationResult(null); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>{t.registerAnother} <span>→</span></button></div> : <>
+          {registrationResult ? <div className="registration-success" role="status"><span className="success-seal">✓</span><div className="eyebrow form-eyebrow">{t.registrationComplete}</div><h2>{t.successTitle}</h2><p>{t.successDescription}</p><p className={`whatsapp-confirmation whatsapp-confirmation-${registrationResult.whatsappStatus}`}>{registrationResult.whatsappStatus === 'sent' ? '✓' : 'i'} <span>{t[registrationResult.whatsappStatus === 'sent' ? 'whatsappConfirmationSent' : registrationResult.whatsappStatus === 'failed' ? 'whatsappConfirmationFailed' : registrationResult.whatsappStatus === 'skipped' ? 'whatsappConfirmationSkipped' : 'whatsappConfirmationNotConfigured']}</span></p><div className="farmer-id-card"><span>{t.farmerIdLabel}</span><strong>{registrationResult.farmerId}</strong><small>{t.keepId}</small></div><button className="button-submit" type="button" onClick={() => { setRegistrationResult(null); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>{t.registerAnother} <span>→</span></button></div> : <>
           <div className="form-heading"><div className="eyebrow form-eyebrow">{t.farmerOnboarding} <span>·</span> {t.minutes}</div><h2>{t.farmerRegistration}</h2><p>{t.registrationDescription}</p><p className="required-note"><Required label={t.required} /> {t.requiredFields}</p></div>
           {notice && <div className={`notice notice-${notice.type}`} role="status" aria-live="polite"><span>{notice.type === 'success' ? '✓' : '!'}</span><p>{t[notice.messageKey]}</p><button type="button" aria-label={t.dismissNotification} onClick={() => setNotice(null)}>×</button></div>}
 
@@ -228,8 +228,8 @@ export function FarmerRegistrationPage() {
               <div className="form-grid">
                 <div className="form-field full-field"><label htmlFor="farmerName">{t.farmerName} <Required label={t.required} /></label><input id="farmerName" autoComplete="name" placeholder={t.farmerNamePlaceholder} value={form.farmerName} onChange={(e) => setField('farmerName', e.target.value)} aria-invalid={Boolean(fieldError('farmerName'))} />{fieldError('farmerName') && <span className="field-error">{fieldError('farmerName')}</span>}</div>
                 <div className="form-field"><label htmlFor="phoneNumber">{t.phoneNumber} <Required label={t.required} /></label><div className="phone-control"><span className="country-code">🇮🇳 +91</span><input id="phoneNumber" inputMode="numeric" autoComplete="tel-national" maxLength={10} placeholder={t.phonePlaceholder} value={form.phoneNumber} onChange={(e) => setPhone(e.target.value)} onBlur={() => void checkDuplicate('phoneNumber', form.phoneNumber)} aria-invalid={Boolean(fieldError('phoneNumber'))} /></div>{fieldError('phoneNumber') && <span className="field-error">{fieldError('phoneNumber')}</span>}</div>
-                <div className="form-field"><label htmlFor="whatsappNumber">{t.whatsappNumber} <Required label={t.required} /></label><div className="phone-control"><span className="country-code">🇮🇳 +91</span><input id="whatsappNumber" inputMode="numeric" autoComplete="tel-national" maxLength={10} placeholder={t.whatsappPlaceholder} value={form.whatsappNumber} onChange={(e) => setField('whatsappNumber', e.target.value.replace(/\D/g, '').slice(0, 10))} onBlur={() => void checkDuplicate('whatsappNumber', form.whatsappNumber)} aria-invalid={Boolean(fieldError('whatsappNumber'))} /></div>{fieldError('whatsappNumber') && <span className="field-error">{fieldError('whatsappNumber')}</span>}</div>
-                <div className="form-field full-field"><label htmlFor="email">{t.emailAddress} <span className="optional-label">{t.optional}</span></label><input id="email" type="email" autoComplete="email" placeholder={t.emailPlaceholder} value={form.email} onChange={(e) => setField('email', e.target.value)} onBlur={() => { validateEmailField(); void checkDuplicate('email', form.email); }} aria-invalid={Boolean(fieldError('email'))} />{fieldError('email') && <span className="field-error">{fieldError('email')}</span>}</div>
+                  <div className="form-field"><label htmlFor="whatsappNumber">{t.whatsappNumber} </label><div className="phone-control"><span className="country-code">🇮🇳 +91</span><input id="whatsappNumber" inputMode="numeric" autoComplete="tel-national" maxLength={10} placeholder={t.whatsappPlaceholder} value={form.whatsappNumber} onChange={(e) => setField('whatsappNumber', e.target.value.replace(/\D/g, '').slice(0, 10))} onBlur={() => void checkDuplicate('whatsappNumber', form.whatsappNumber)} aria-invalid={Boolean(fieldError('whatsappNumber'))} /></div>{fieldError('whatsappNumber') && <span className="field-error">{fieldError('whatsappNumber')}</span>}</div>
+                <div className="form-field full-field"><label htmlFor="email">{t.emailAddress} </label><input id="email" type="email" autoComplete="email" placeholder={t.emailPlaceholder} value={form.email} onChange={(e) => setField('email', e.target.value)} onBlur={() => { validateEmailField(); void checkDuplicate('email', form.email); }} aria-invalid={Boolean(fieldError('email'))} />{fieldError('email') && <span className="field-error">{fieldError('email')}</span>}</div>
               </div>
             </section>
 

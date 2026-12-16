@@ -3,13 +3,13 @@ import { Schema, model, type Document } from 'mongoose';
 export type FarmType = 'Boiler' | 'Layer' | 'Integration';
 export type FarmingExperience = 'Existing Farm' | 'Planning a New Farm';
 export type RegistrationLanguage = 'en' | 'te';
-export type NotificationStatus = 'pending' | 'sent' | 'failed' | 'not_configured';
+export type NotificationStatus = 'pending' | 'sent' | 'failed' | 'not_configured' | 'skipped';
 
 export interface FarmerDocument extends Document {
   farmerId: string;
   name: string;
   phoneNumber: string;
-  whatsappNumber: string;
+  whatsappNumber?: string;
   contactPhone?: string;
   region?: string;
   farmSizeAcres?: number;
@@ -65,7 +65,7 @@ const farmerSchema = new Schema<FarmerDocument>({
   farmerId: { type: String, required: true, unique: true, index: true },
   name: { type: String, required: true, trim: true },
   phoneNumber: { type: String, required: true, trim: true },
-  whatsappNumber: { type: String, required: true, trim: true },
+  whatsappNumber: { type: String, trim: true },
   contactPhone: { type: String, trim: true },
   region: { type: String, trim: true },
   farmSizeAcres: { type: Number, min: 0 },
@@ -77,7 +77,7 @@ const farmerSchema = new Schema<FarmerDocument>({
   confirmationAccepted: { type: Boolean, required: true, validate: { validator: (value: boolean) => value === true, message: 'Confirmation is required' } },
   preferredLanguage: { type: String, enum: ['en', 'te'], default: 'en' },
   whatsappNotification: {
-    status: { type: String, enum: ['pending', 'sent', 'failed', 'not_configured'], default: 'not_configured' },
+    status: { type: String, enum: ['pending', 'sent', 'failed', 'not_configured', 'skipped'], default: 'not_configured' },
     attempts: { type: Number, default: 0 },
     lastAttemptAt: { type: Date },
     lastError: { type: String, maxlength: 500 },

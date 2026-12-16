@@ -4,7 +4,7 @@ import { FarmerModel, type NotificationStatus, type RegistrationLanguage } from 
 interface RegistrationNotification {
   farmerId: string;
   name: string;
-  phoneNumber: string;
+  phoneNumber?: string;
   village: string;
   district: string;
   language: RegistrationLanguage;
@@ -12,6 +12,10 @@ interface RegistrationNotification {
 
 /** Queue a notification after persistence. n8n owns the WhatsApp Cloud API call. */
 export async function enqueueRegistrationConfirmation(input: RegistrationNotification): Promise<NotificationStatus> {
+  if (!input.phoneNumber) {
+    await saveStatus(input.farmerId, 'skipped');
+    return 'skipped';
+  }
   const settings = env;
   if (!settings.N8N_FARMER_WEBHOOK_URL || !settings.N8N_WEBHOOK_SECRET) {
     await saveStatus(input.farmerId, 'not_configured');
