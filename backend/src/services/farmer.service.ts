@@ -41,7 +41,6 @@ export interface FarmerSummary {
   primaryCrops: string[];
   createdAt: Date;
   updatedAt: Date;
-  whatsappNotification: { status: string; attempts: number; lastAttemptAt?: Date };
 }
 
 export async function listFarmers(region?: string): Promise<FarmerSummary[]> {
@@ -49,7 +48,7 @@ export async function listFarmers(region?: string): Promise<FarmerSummary[]> {
     { 'address.stateName': new RegExp(`^${escapeRegex(region)}$`, 'i') },
     { 'address.districtName': new RegExp(`^${escapeRegex(region)}$`, 'i') },
   ] } : {};
-  const farmers = await FarmerModel.find(filter).select('farmerId name phoneNumber whatsappNumber email createdAt updatedAt region farmSizeAcres primaryCrops addedBy farmingExperience address.stateId address.stateName address.districtId address.districtName address.mandalId address.mandalName address.village farmDetails.farmType farmDetails.shedType farmDetails.capacity farmDetails.planningTimeline whatsappNotification').sort({ createdAt: -1 }).lean().exec();
+  const farmers = await FarmerModel.find(filter).select('farmerId name phoneNumber whatsappNumber email createdAt updatedAt region farmSizeAcres primaryCrops addedBy farmingExperience address.stateId address.stateName address.districtId address.districtName address.mandalId address.mandalName address.village farmDetails.farmType farmDetails.shedType farmDetails.capacity farmDetails.planningTimeline').sort({ createdAt: -1 }).lean().exec();
   return farmers.map((farmer) => ({
     farmerId: farmer.farmerId || String(farmer._id),
     name: farmer.name,
@@ -73,7 +72,6 @@ export async function listFarmers(region?: string): Promise<FarmerSummary[]> {
     primaryCrops: farmer.primaryCrops ?? [],
     createdAt: farmer.createdAt,
     updatedAt: farmer.updatedAt,
-    whatsappNotification: farmer.whatsappNotification ?? { status: 'not_configured', attempts: 0 },
   }));
 }
 
@@ -107,7 +105,8 @@ export interface FarmerRegistrationInput {
   farmingExperience: FarmingExperience;
   farmDetails: { farmType: FarmType; shedType?: 'Open Shed' | 'EC Shed'; capacity: number; planningTimeline?: string };
   confirmationAccepted: true;
-  preferredLanguage?: 'en' | 'te';
+  notificationLanguage?: 'en' | 'te';
+  messagingConsent?: boolean;
 }
 
 function validateAddress(address: FarmerRegistrationInput['address']): void {
@@ -165,8 +164,7 @@ export async function createRegistration(input: FarmerRegistrationInput, addedBy
       farmingExperience: input.farmingExperience,
       farmDetails: input.farmDetails,
       confirmationAccepted: true,
-      preferredLanguage: input.preferredLanguage ?? 'en',
-      whatsappNotification: { status: whatsappNumber ? 'pending' : 'skipped', attempts: 0 },
+      notificationLanguage: input.notificationLanguage ?? 'en',
       addedBy,
     });
   } catch (error) {
@@ -208,7 +206,6 @@ export async function updateRegistration(farmerId: string, input: FarmerRegistra
   farmer.address = input.address;
   farmer.farmingExperience = input.farmingExperience;
   farmer.farmDetails = input.farmDetails;
-  farmer.preferredLanguage = input.preferredLanguage ?? farmer.preferredLanguage ?? 'en';
   try {
     return await farmer.save();
   } catch (error) {
@@ -225,10 +222,10 @@ export async function deleteRegistrations(farmerIds: string[]): Promise<number> 
   return result.deletedCount;
 }
 
-export async function getRegistrationNotification(farmerId: string): Promise<{ farmerId: string; name: string; phoneNumber?: string; village: string; district: string; language: 'en' | 'te'; status: string } | null> {
-  const farmer = await FarmerModel.findOne({ farmerId: farmerId.trim().toUpperCase() }).select('farmerId name whatsappNumber address.village address.districtName preferredLanguage whatsappNotification.status').lean().exec();
+export async function getRegistrationNotification(farmerId: string): Promise<{ farmerId: string; name: string; phoneNumber: string; village: string; district: string; language: 'en' | 'te' } | null> {
+  const farmer = await FarmerModel.findOne({ farmerId: farmerId.trim().toUpperCase() }).select('farmerId name phoneNumber address.village address.districtName notificationLanguage').lean().exec();
   if (!farmer) return null;
-  return { farmerId: farmer.farmerId, name: farmer.name, phoneNumber: farmer.whatsappNumber, village: farmer.address.village, district: farmer.address.districtName, language: farmer.preferredLanguage ?? 'en', status: farmer.whatsappNotification?.status ?? 'not_configured' };
+  return { farmerId: farmer.farmerId, name: farmer.name, phoneNumber: farmer.phoneNumber, village: farmer.address.village, district: farmer.address.districtName, language: farmer.notificationLanguage ?? 'en' };
 }
 
 /** Legacy creation remains for dashboard compatibility; new public registration uses createRegistration. */

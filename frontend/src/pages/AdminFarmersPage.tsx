@@ -8,7 +8,6 @@ type Farmer = {
   farmerId: string; name: string; phoneNumber: string; whatsappNumber: string; email?: string;
   region: string; stateId: string; district: string; districtId: string; mandal: string; mandalId: string; village: string; farmingExperience: string;
   farmType: FarmType; shedType?: 'Open Shed' | 'EC Shed'; capacity: number; planningTimeline?: string; addedBy: string; createdAt: string;
-  whatsappNotification?: { status: 'pending' | 'sent' | 'failed' | 'not_configured' | 'skipped'; attempts: number };
 };
 type Locations = {
   states: Array<{ id: string; name: string }>;
@@ -43,7 +42,6 @@ function downloadFarmerCsv(farmers: Farmer[], scope: 'filtered' | 'all') {
     ['Farm status', (farmer) => farmer.farmingExperience], ['Farm type', (farmer) => farmer.farmType],
     ['Capacity', (farmer) => farmer.capacity], ['Planning timeframe', (farmer) => farmer.planningTimeline],
     ['Added by', (farmer) => farmer.addedBy], ['Registration date', (farmer) => farmer.createdAt],
-    ['WhatsApp status', (farmer) => farmer.whatsappNotification?.status ?? 'not_configured'],
   ];
   const csv = [columns.map(([title]) => csvValue(title)).join(','), ...farmers.map((farmer) => columns.map(([, value]) => csvValue(value(farmer))).join(','))].join('\r\n');
   const url = URL.createObjectURL(new Blob([`\uFEFF${csv}`], { type: 'text/csv;charset=utf-8' }));
@@ -66,7 +64,6 @@ export function AdminFarmersPage() {
   const [modalOpen, setModalOpen] = useState(false);
   const [formError, setFormError] = useState('');
   const [form, setForm] = useState<FarmerForm>(blankForm);
-  const [retryingFarmer, setRetryingFarmer] = useState('');
   const [selectedFarmerIds, setSelectedFarmerIds] = useState<Set<string>>(() => new Set());
   const [editingFarmerId, setEditingFarmerId] = useState('');
   const [deleting, setDeleting] = useState(false);
@@ -108,17 +105,6 @@ export function AdminFarmersPage() {
   }, [farmers, filters]);
   const activeFilterCount = Object.values(filters).filter(Boolean).length;
   const allVisibleSelected = visibleFarmers.length > 0 && visibleFarmers.every((farmer) => selectedFarmerIds.has(farmer.farmerId));
-
-  async function retryNotification(farmerId: string) {
-    setRetryingFarmer(farmerId);
-    try {
-      const response = await apiRequest<{ status: string }>(`/farmers/${encodeURIComponent(farmerId)}/notification/retry`, { method: 'POST' });
-      setNotice(`WhatsApp notification ${response.status}.`);
-      await loadFarmers();
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Notification retry failed.');
-    } finally { setRetryingFarmer(''); }
-  }
 
   function update<K extends keyof FarmerForm>(key: K, value: FarmerForm[K]) {
     setForm((current) => ({ ...current, [key]: value }));
@@ -247,15 +233,14 @@ export function AdminFarmersPage() {
           <fieldset className="farmers-capacity-filter"><legend>Capacity (birds)</legend><div><input type="number" min="1" step="1" aria-label="Minimum capacity in birds" value={filters.minCapacity} onChange={(event) => setFilters((current) => ({ ...current, minCapacity: event.target.value }))} placeholder="Min" /><span>to</span><input type="number" min="1" step="1" aria-label="Maximum capacity in birds" value={filters.maxCapacity} onChange={(event) => setFilters((current) => ({ ...current, maxCapacity: event.target.value }))} placeholder="Max" /></div></fieldset>
         </div></div>
       </section>
-      <div className="farmers-table-wrap"><table className="users-table farmers-table"><thead><tr><th><input aria-label="Select all visible farmers" type="checkbox" checked={allVisibleSelected} onChange={(event) => toggleVisibleSelection(event.target.checked)} /></th><th>REGISTRATION</th><th>FARMER</th><th>CONTACT</th><th>LOCATION</th><th>FARM</th><th>BIRDS</th><th>ADDED BY</th><th>REGISTERED</th><th>WHATSAPP</th><th>ACTIONS</th></tr></thead><tbody>
+      <div className="farmers-table-wrap"><table className="users-table farmers-table"><thead><tr><th><input aria-label="Select all visible farmers" type="checkbox" checked={allVisibleSelected} onChange={(event) => toggleVisibleSelection(event.target.checked)} /></th><th>REGISTRATION</th><th>FARMER</th><th>CONTACT</th><th>LOCATION</th><th>FARM</th><th>BIRDS</th><th>ADDED BY</th><th>REGISTERED</th><th>ACTIONS</th></tr></thead><tbody>
         {loading ? <tr><td colSpan={11}><div className="users-loading"><span className="spinner"/> Loading farmer records…</div></td></tr> : visibleFarmers.length === 0 ? <tr><td colSpan={11}><div className="users-empty"><span>♧</span><strong>{activeFilterCount ? 'No matching farmers' : 'No farmer records yet'}</strong><small>{activeFilterCount ? 'Adjust or clear filters to see more results.' : 'Farmer registrations will appear here.'}</small></div></td></tr> : visibleFarmers.map((farmer) => <tr key={farmer.farmerId}>
-          <td data-label="Select"><input aria-label={`Select ${farmer.name}`} type="checkbox" checked={selectedFarmerIds.has(farmer.farmerId)} onChange={(event) => toggleFarmerSelection(farmer.farmerId, event.target.checked)} /></td>
+          <td data-label="Select" className="farmer-select-cell"><input aria-label={`Select ${farmer.name}`} type="checkbox" checked={selectedFarmerIds.has(farmer.farmerId)} onChange={(event) => toggleFarmerSelection(farmer.farmerId, event.target.checked)} /></td>
           <td data-label="Registration" className="farmer-id-cell">{farmer.farmerId}</td><td data-label="Farmer"><strong className="farmer-name-cell">{farmer.name}</strong>{farmer.email && <small className="farmer-email-cell">{farmer.email}</small>}</td>
           <td data-label="Contact">{farmer.phoneNumber}<small className="farmer-email-cell">WhatsApp {farmer.whatsappNumber}</small></td>
           <td data-label="Location">{[farmer.village, farmer.mandal, farmer.district, farmer.region].filter(Boolean).join(', ')}</td>
           <td data-label="Farm">{farmer.farmType}<small className="farmer-email-cell">{farmer.farmingExperience}</small></td><td data-label="Birds">{farmer.capacity.toLocaleString()}</td><td data-label="Added by">{farmer.addedBy}</td>
           <td data-label="Registered">{new Date(farmer.createdAt).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })}</td>
-          <td data-label="WhatsApp">{farmer.whatsappNotification?.status ?? 'not_configured'}<small className="farmer-email-cell">{farmer.whatsappNotification?.attempts ?? 0} attempt(s)</small>{farmer.whatsappNotification?.status === 'failed' && <button type="button" className="cancel-modal-button" disabled={retryingFarmer === farmer.farmerId} onClick={() => void retryNotification(farmer.farmerId)}>{retryingFarmer === farmer.farmerId ? 'Retrying…' : 'Retry'}</button>}</td>
           <td data-label="Actions"><div className="farmer-row-actions"><button type="button" className="farmer-edit-button" onClick={() => openEdit(farmer)}>Edit</button><button type="button" className="farmer-delete-button" disabled={deleting} onClick={() => void deleteFarmer(farmer)}>Delete</button></div></td>
         </tr>)}
       </tbody></table></div>

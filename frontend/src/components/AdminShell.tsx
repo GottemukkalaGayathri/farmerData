@@ -20,9 +20,9 @@ export function AdminShell({ user, current, children }: AdminShellProps) {
         <div className="admin-workspace"><span className="workspace-icon">⌂</span><span><strong>FarmersData</strong><small>Administration</small></span><span className="workspace-chevron">⌄</span></div>
         <p className="admin-nav-label">WORKSPACE</p>
         <nav className="admin-nav" aria-label="Admin navigation">
-          <a className={current === 'dashboard' ? 'active' : ''} href="/admin/dashboard" aria-label="Dashboard" title="Dashboard"><span>▦</span> Dashboard</a>
-          {user.role === 'admin' && <a className={current === 'farmers' ? 'active' : ''} href="/admin/farmers" aria-label="Farmers" title="Farmers"><span>♧</span> Farmers</a>}
-          {user.role === 'admin' && <a className={current === 'users' ? 'active' : ''} href="/admin/users" aria-label="Users" title="Users"><span>♙</span> Users</a>}
+          <a className={current === 'dashboard' ? 'active' : ''} href="/admin/dashboard" aria-label="Dashboard" title="Dashboard"><span aria-hidden="true">▦</span><span className="admin-nav-text">Dashboard</span></a>
+          {user.role === 'admin' && <a className={current === 'farmers' ? 'active' : ''} href="/admin/farmers" aria-label="Farmers" title="Farmers"><span aria-hidden="true">♧</span><span className="admin-nav-text">Farmers</span></a>}
+          {user.role === 'admin' && <a className={current === 'users' ? 'active' : ''} href="/admin/users" aria-label="Users" title="Users"><span aria-hidden="true">♙</span><span className="admin-nav-text">Users</span></a>}
         </nav>
         <div className="sidebar-bottom"><span className="sidebar-sprout">✳</span><p>Growing together,<br />one farm at a time.</p><small>FARMERSDATA · ADMIN</small></div>
       </aside>

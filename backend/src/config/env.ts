@@ -11,8 +11,18 @@ const envSchema = z.object({
   JWT_SECRET: z.string().min(32),
   JWT_EXPIRES_IN: z.enum(['1h', '4h', '8h', '12h', '24h']).default('8h'),
   FARMER_DATA_ACCESS_TOKEN: z.string().min(16).optional(),
-  N8N_FARMER_WEBHOOK_URL: z.string().url().optional(),
-  N8N_WEBHOOK_SECRET: z.string().min(24).optional(),
+  N8N_FARMER_WEBHOOK_URL: z.preprocess((value) => typeof value === 'string' && !value.trim() ? undefined : value, z.string().url().optional()),
+  N8N_WEBHOOK_SECRET: z.preprocess((value) => typeof value === 'string' && (!value.trim() || value.toLowerCase().includes('replace-with')) ? undefined : value, z.string().min(24).optional()),
+  FAST2SMS_API_KEY: z.string().optional(),
+  FAST2SMS_SENDER_ID: z.string().optional(),
+  SMTP_HOST: z.preprocess((value) => typeof value === 'string' && !value.trim() ? undefined : value, z.string().optional()),
+  SMTP_PORT: z.coerce.number().int().positive().default(587),
+  SMTP_SECURE: z.enum(['true', 'false']).default('false'),
+  SMTP_USER: z.preprocess((value) => typeof value === 'string' && !value.trim() ? undefined : value, z.string().optional()),
+  SMTP_PASSWORD: z.preprocess((value) => typeof value === 'string' && !value.trim() ? undefined : value, z.string().optional()),
+  SMTP_FROM: z.preprocess((value) => typeof value === 'string' && !value.trim() ? undefined : value, z.string().email().optional()),
+  NOTIFICATION_RETRY_INTERVAL_MS: z.coerce.number().int().positive().default(60_000),
+  NOTIFICATION_MAX_ATTEMPTS: z.coerce.number().int().positive().default(8),
 }).superRefine((value, context) => {
   if (value.NODE_ENV === 'production' && value.JWT_SECRET.toLowerCase().includes('replace-with')) {
     context.addIssue({ code: z.ZodIssueCode.custom, path: ['JWT_SECRET'], message: 'JWT_SECRET must be replaced with a secure random secret.' });
@@ -21,7 +31,7 @@ const envSchema = z.object({
     context.addIssue({ code: z.ZodIssueCode.custom, path: ['FARMER_DATA_ACCESS_TOKEN'], message: 'FARMER_DATA_ACCESS_TOKEN must be configured in production.' });
   }
   if (Boolean(value.N8N_FARMER_WEBHOOK_URL) !== Boolean(value.N8N_WEBHOOK_SECRET)) {
-    context.addIssue({ code: z.ZodIssueCode.custom, path: ['N8N_FARMER_WEBHOOK_URL'], message: 'Configure N8N_FARMER_WEBHOOK_URL and N8N_WEBHOOK_SECRET together.' });
+    context.addIssue({ code: z.ZodIssueCode.custom, path: ['N8N_WEBHOOK_SECRET'], message: 'Configure both n8n webhook URL and secret.' });
   }
 });
 

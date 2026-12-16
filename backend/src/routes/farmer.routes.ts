@@ -10,9 +10,10 @@ import {
   getFarmerByRegistrationIdHandler,
   listFarmersHandler,
   registerFarmerHandler,
-  retryFarmerNotificationHandler,
   updateAdminFarmerHandler,
   updateFarmerHandler,
+  listNotificationStatusesHandler,
+  retryNotificationHandler,
 } from '../controllers/farmer.controller';
 import { validateBody } from '../middleware/validate';
 import { requireFarmerDataAccess } from '../middleware/requireFarmerDataAccess';
@@ -39,7 +40,8 @@ const registerSchema = z.object({
     planningTimeline: z.enum(['Within 1 Month', 'Within 2 Months', 'Within 3 Months', 'Within 6 Months', 'Within 12 Months', 'After 12 Months']).optional(),
   }).strict(),
   confirmationAccepted: z.boolean().refine((value) => value, 'Registration confirmation is required.'),
-  preferredLanguage: z.enum(['en', 'te']).optional(),
+  notificationLanguage: z.enum(['en', 'te']).default('en'),
+  messagingConsent: z.boolean().default(false),
 }).strip().superRefine((value, context) => {
   if (value.farmDetails.farmType === 'Boiler' && !value.farmDetails.shedType) {
     context.addIssue({ code: z.ZodIssueCode.custom, path: ['farmDetails', 'shedType'], message: 'Shed type is required for Boiler farms.' });
@@ -70,11 +72,15 @@ const duplicateQuerySchema = z.object({ phoneNumber: phoneSchema.optional(), wha
 export const farmerRouter = Router();
 
 farmerRouter.post('/register', validateBody(registerSchema), registerFarmerHandler);
+farmerRouter.get('/admin/:farmerId/notifications', requireAuth, requireRole('admin'), requirePasswordChanged, listNotificationStatusesHandler);
+farmerRouter.post('/admin/:farmerId/notifications/:channel/retry', requireAuth, requireRole('admin'), requirePasswordChanged, (req, res, next) => {
+  if (!['sms', 'whatsapp', 'email'].includes(req.params.channel)) { res.status(400).json({ error: 'Unsupported notification channel.' }); return; }
+  retryNotificationHandler(req, res, next);
+});
 farmerRouter.post('/admin', requireAuth, requireRole('admin'), requirePasswordChanged, validateBody(registerSchema), createAdminFarmerHandler);
 farmerRouter.patch('/admin/:farmerId', requireAuth, requireRole('admin'), requirePasswordChanged, validateBody(registerSchema), updateAdminFarmerHandler);
 farmerRouter.delete('/admin/bulk', requireAuth, requireRole('admin'), requirePasswordChanged, validateBody(bulkDeleteSchema), bulkDeleteAdminFarmersHandler);
 farmerRouter.delete('/admin/:farmerId', requireAuth, requireRole('admin'), requirePasswordChanged, deleteAdminFarmerHandler);
-farmerRouter.post('/:farmerId/notification/retry', requireAuth, requireRole('admin'), requirePasswordChanged, retryFarmerNotificationHandler);
 farmerRouter.get('/check-duplicate', (req, res, next) => {
   const parsed = duplicateQuerySchema.safeParse(req.query);
   if (!parsed.success) {

@@ -55,3 +55,41 @@ Meta may request sample values for each placeholder during submission. Use reali
 ## Delivery status behavior
 
 The farmer record stores `whatsappNotification.status` (`pending`, `sent`, `failed`, or `not_configured`), attempt count, last-attempt time, and a bounded error summary. Existing farmer documents receive safe defaults when read. The admin farmer directory shows the status and allows retry for failed sends. A retry posts to the same n8n workflow with the same registration idempotency key. Do not add a second WhatsApp node/workflow for the same registration event.
+
+## FarmersData integration notes
+
+The backend enqueues notifications in MongoDB only after public farmer registration commits. WhatsApp is submitted to the n8n production webhook and SMS is sent through the Fast2SMS API configuration. The notification collection tracks each delivery (`pending`, `sent`, or `failed`), attempts and a bounded provider error. Public registration succeeds even if a provider is unavailable; the backend worker retries pending jobs with exponential backoff. A unique farmer/channel index prevents duplicate jobs on request retries. The admin-only endpoints `GET /api/farmers/admin/:farmerId/notifications` and `POST /api/farmers/admin/:farmerId/notifications/:channel/retry` read status and queue a failed send again.
+
+Add the following to `backend/.env` as appropriate:
+
+```dotenv
+N8N_FARMER_WEBHOOK_URL=https://your-n8n.example/webhook/farmer-registration
+N8N_WEBHOOK_SECRET=<random shared secret, at least 24 characters>
+FAST2SMS_API_KEY=<Fast2SMS API key>
+FAST2SMS_SENDER_ID=<DLT approved sender ID>
+SMTP_HOST=smtp.example.com
+SMTP_PORT=587
+SMTP_SECURE=false
+SMTP_USER=<SMTP username>
+SMTP_PASSWORD=<SMTP password>
+SMTP_FROM=FarmersData <noreply@example.com>
+NOTIFICATION_RETRY_INTERVAL_MS=60000
+NOTIFICATION_MAX_ATTEMPTS=8
+```
+
+Leave FAST2SMS_API_KEY unset to disable SMS. For WhatsApp only, configure both n8n variables. Generate a unique secret and set the same value in n8n's Header Auth credential; the backend sends it as `X-Webhook-Secret`. Set `N8N_FARMER_WEBHOOK_URL` to the exact production webhook URL after activating the workflow. The registration language selection (`en` or `te`) is stored on the farmer and passed to the matching approved WhatsApp template. `farmer-registration-success-en` / `farmer-registration-success-te` names and `en_US` / `te` language codes in the import need to match the approved template names/codes configured in Meta.
+
+SMS confirmations use the same five fields in English or Telugu. Fast2SMS credentials stay on the backend. Fast2SMS delivery status callbacks are not configured; the status indicates provider acceptance.
+
+### Meta and Fast2SMS setup
+
+1. Create/configure a Meta Business app, WhatsApp Business Account, and sender phone number. Add a permanent system-user access token with `whatsapp_business_messaging` permission to the n8n WhatsApp API credential; the Phone Number ID is distinct from the displayed number.
+2. In WhatsApp Manager, create and obtain approval for two Utility templates. Use body variables in this order: farmer name, registered mobile, registration ID, village, district. Use the English and Telugu copy in the template section above and match the exact names and language codes in the workflow.
+3. In n8n, import the workflow JSON, configure its Header Auth secret and WhatsApp credential, confirm its template names/language codes, and activate the workflow. Run a test registration with opted-in numbers. Check backend notification statuses, n8n executions, and Fast2SMS reports.
+4. In Fast2SMS, create an API key, configure DLT entity/template and sender details as required for Indian transactional SMS, then set FAST2SMS_API_KEY and the approved sender ID in backend environment variables.
+5. Deploy backend and frontend, configure secrets in the backend secret manager (never Vite variables), ensure backend can reach n8n, and configure public HTTPS callback URLs. Restart the backend after changing environment values. Do not send to farmers without the applicable messaging opt-in.
+
+
+
+Email confirmations are queued for registrations with an email address, even when SMS/WhatsApp consent is not selected. Configure SMTP values in the backend environment; email uses the selected English/Telugu language and includes the registration ID, phone, village, and district. Email delivery has separate mail status and retry records. Use your mail provider's SMTP host, credentials, and verified sender address; do not put them in frontend variables.
+

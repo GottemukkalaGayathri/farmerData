@@ -3,7 +3,8 @@ import { AppError } from '../middleware/errorHandler';
 import * as farmerService from '../services/farmer.service';
 import type { CreateFarmerInput, UpdateFarmerInput } from '../types/farmer.types';
 import { checkDuplicates, createRegistration, deleteRegistrations, getFarmerByFarmerId, getRegistrationNotification, updateRegistration, type FarmerRegistrationInput } from '../services/farmer.service';
-import { enqueueRegistrationConfirmation } from '../services/whatsapp.service';
+import { enqueueFarmerNotifications } from '../services/notification.service';
+import { NotificationModel } from '../models/notification.model';
 
 /** Lists all farmers, with optional `region` query filtering. */
 export async function listFarmersHandler(
@@ -38,38 +39,41 @@ export async function registerFarmerHandler(req: Request, res: Response, next: N
   try {
     const input = req.body as FarmerRegistrationInput;
     const farmer = await createRegistration(input);
-    const whatsappStatus = await enqueueRegistrationConfirmation({
-      name: farmer.name,
-      phoneNumber: farmer.whatsappNumber,
-      farmerId: farmer.farmerId,
-      village: farmer.address.village,
-      district: farmer.address.districtName,
-      language: farmer.preferredLanguage,
-    });
+    try {
+      if (input.messagingConsent || farmer.email) await enqueueFarmerNotifications({ farmerId: farmer.farmerId, name: farmer.name, phoneNumber: farmer.phoneNumber, whatsappNumber: farmer.whatsappNumber, email: farmer.email, village: farmer.address.village, district: farmer.address.districtName, language: input.notificationLanguage ?? 'en' });
+    } catch (error) {
+      // Messaging must not turn a persisted registration into a failed request.
+      console.error(`Could not queue farmer notifications (${farmer.farmerId}):`, error instanceof Error ? error.message : error);
+    }
     res.status(201).json({
       success: true,
       farmerId: farmer.farmerId,
       message: 'Farmer registration completed successfully.',
-      whatsappConfirmation: { status: whatsappStatus },
     });
   } catch (err) { next(err); }
+}
+
+export async function listNotificationStatusesHandler(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const farmer = await getRegistrationNotification(req.params.farmerId);
+    if (!farmer) { res.status(404).json({ error: 'Farmer not found.' }); return; }
+    const notifications = await NotificationModel.find({ farmerId: req.params.farmerId }).select('channel status attempts lastError sentAt updatedAt').lean().exec();
+    res.json({ data: { farmer, notifications } });
+  } catch (error) { next(error); }
+}
+
+export async function retryNotificationHandler(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const notification = await NotificationModel.findOneAndUpdate({ farmerId: req.params.farmerId, channel: req.params.channel, status: 'failed' }, { $set: { status: 'pending', attempts: 0, nextAttemptAt: new Date(), lastError: undefined } }, { new: true }).exec();
+    if (!notification) { res.status(404).json({ error: 'Failed notification not found.' }); return; }
+    res.json({ success: true, message: 'Notification queued for retry.' });
+  } catch (error) { next(error); }
 }
 
 export async function createAdminFarmerHandler(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
     const farmer = await createRegistration(req.body as FarmerRegistrationInput, 'Admin');
-    await enqueueRegistrationConfirmation({ name: farmer.name, phoneNumber: farmer.whatsappNumber, farmerId: farmer.farmerId, village: farmer.address.village, district: farmer.address.districtName, language: farmer.preferredLanguage });
     res.status(201).json({ success: true, farmerId: farmer.farmerId, message: 'Farmer record created successfully.' });
-  } catch (err) { next(err); }
-}
-
-export async function retryFarmerNotificationHandler(req: Request, res: Response, next: NextFunction): Promise<void> {
-  try {
-    const notification = await getRegistrationNotification(req.params.farmerId);
-    if (!notification) throw new AppError('Farmer not found', 404);
-    if (notification.status === 'sent') throw new AppError('This farmer notification is already marked as sent.', 409);
-    const status = await enqueueRegistrationConfirmation(notification);
-    res.json({ success: true, status });
   } catch (err) { next(err); }
 }
 

@@ -1,0 +1,79 @@
+{
+  "name": "FarmersData registration WhatsApp confirmation",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "farmer-registration",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "id": "farmer-registration-webhook",
+      "name": "Registration Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [240, 300],
+      "webhookId": "farmer-registration"
+    },
+    {
+      "parameters": {
+        "jsCode": "const crypto = require('crypto');\nconst supplied = String($json.headers?.['x-webhook-secret'] ?? '');\nconst expected = String($env.N8N_WEBHOOK_SECRET ?? '');\nif (!expected || supplied.length !== expected.length || !crypto.timingSafeEqual(Buffer.from(supplied), Buffer.from(expected))) throw new Error('Webhook authentication failed');\nconst body = $json.body ?? $json;\nfor (const key of ['notificationId','farmerId','farmerName','mobileNumber','village','district']) if (!body[key]) throw new Error(`Missing required field: ${key}`);\nif (!['en','te'].includes(body.language)) throw new Error('Unsupported language');\nconst recipient = String(body.whatsappNumber || body.mobileNumber).replace(/[^+0-9]/g, '');\nif (!/^\\+?[1-9]\\d{7,14}$/.test(recipient)) throw new Error('Invalid WhatsApp recipient');\nreturn [{json: {...body, recipient, templateName: body.language === 'te' ? 'farmer_registration_confirmation_te' : 'farmer_registration_confirmation_en'}}];"
+      },
+      "id": "validate-and-format",
+      "name": "Authenticate and Validate",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [460, 300]
+    },
+    {
+      "parameters": {
+        "operation": "send",
+        "phoneNumberId": "={{ $env.WHATSAPP_PHONE_NUMBER_ID }}",
+        "recipientPhoneNumber": "={{ $json.recipient }}",
+        "messageType": "template",
+        "template": "={{ $json.templateName }}",
+        "components": "={{ [{ type: 'body', parameters: [{ type: 'text', text: $json.farmerName }, { type: 'text', text: $json.mobileNumber }, { type: 'text', text: $json.farmerId }, { type: 'text', text: $json.village }, { type: 'text', text: $json.district }] }] }}"
+      },
+      "id": "send-whatsapp-template",
+      "name": "Send WhatsApp Template",
+      "type": "n8n-nodes-base.whatsApp",
+      "typeVersion": 1,
+      "position": [700, 300],
+      "credentials": { "whatsAppApi": { "id": "CONFIGURE_IN_N8N", "name": "WhatsApp Business Cloud" } },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": { "respondWith": "json", "responseBody": "={\"accepted\":true,\"notificationId\":\"{{$json.notificationId}}\"}", "options": {} },
+      "id": "success-response",
+      "name": "Accepted",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [940, 240]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO farmer_notification_failures (notification_id, farmer_id, channel, status, error_message, created_at) VALUES ('{{$json.notificationId}}', '{{$json.farmerId}}', 'whatsapp', 'failed', '{{$json.error.message.replaceAll(\"'\", \"''\")}}', NOW()) ON CONFLICT (notification_id) DO UPDATE SET status='failed', error_message=EXCLUDED.error_message, updated_at=NOW();"
+      },
+      "id": "record-error",
+      "name": "Record WhatsApp Error",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [940, 400],
+      "credentials": { "postgres": { "id": "CONFIGURE_IN_N8N", "name": "Notification Status Database" } }
+    }
+  ],
+  "connections": {
+    "Registration Webhook": { "main": [[{ "node": "Authenticate and Validate", "type": "main", "index": 0 }]] },
+    "Authenticate and Validate": { "main": [[{ "node": "Send WhatsApp Template", "type": "main", "index": 0 }]] },
+    "Send WhatsApp Template": {
+      "main": [
+        [{ "node": "Accepted", "type": "main", "index": 0 }],
+        [{ "node": "Record WhatsApp Error", "type": "main", "index": 0 }]
+      ]
+    }
+  },
+  "active": false,
+  "settings": { "executionOrder": "v1" },
+  "versionId": "1"
+}

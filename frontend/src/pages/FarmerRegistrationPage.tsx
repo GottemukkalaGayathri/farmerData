@@ -18,6 +18,7 @@ type RegistrationForm = {
   capacity: string;
   timeline: string;
   confirmed: boolean;
+  messagingConsent: boolean;
 };
 type Errors = Partial<Record<keyof RegistrationForm, RegistrationTranslationKey>>;
 type LocationDataset = {
@@ -28,7 +29,7 @@ type LocationDataset = {
 
 const initialForm: RegistrationForm = {
   farmerName: '', phoneNumber: '', whatsappNumber: '', email: '', stateId: '', districtId: '', mandalId: '', village: '',
-  farmStatus: '', farmType: '', farmCategory: '', capacity: '', timeline: '', confirmed: false,
+  farmStatus: '', farmType: '', farmCategory: '', capacity: '', timeline: '', confirmed: false, messagingConsent: false,
 };
 const timelines = ['Within 1 Month', 'Within 2 Months', 'Within 3 Months', 'Within 6 Months', 'Within 12 Months', 'After 12 Months'];
 function validate(form: RegistrationForm): Errors {
@@ -85,7 +86,7 @@ export function FarmerRegistrationPage() {
   const [dataset, setDataset] = useState<LocationDataset | null>(null);
   const [locationsLoading, setLocationsLoading] = useState(true);
   const [locationsError, setLocationsError] = useState(false);
-  const [registrationResult, setRegistrationResult] = useState<{ farmerId: string; whatsappStatus: 'sent' | 'not_configured' | 'failed' | 'skipped' } | null>(null);
+  const [registrationResult, setRegistrationResult] = useState<{ farmerId: string } | null>(null);
 
   function changeLanguage(nextLanguage: RegistrationLanguage) {
     setLanguage(nextLanguage);
@@ -164,7 +165,7 @@ export function FarmerRegistrationPage() {
     }
     setSubmitting(true); setNotice(null);
     try {
-      const response = await apiRequest<{ farmerId: string; message: string; whatsappConfirmation?: { status: 'sent' | 'not_configured' | 'failed' | 'skipped' } }>('/farmers/register', {
+      const response = await apiRequest<{ farmerId: string; message: string }>('/farmers/register', {
         method: 'POST',
         body: JSON.stringify({
           farmerName: form.farmerName.trim(), phoneNumber: form.phoneNumber, whatsappNumber: form.whatsappNumber || undefined,
@@ -173,10 +174,11 @@ export function FarmerRegistrationPage() {
           farmingExperience: form.farmStatus === 'existing' ? 'Existing Farm' : 'Planning a New Farm',
           farmDetails: { farmType: form.farmType, shedType: form.farmType === 'Boiler' ? form.farmCategory : undefined, capacity: Number(form.capacity), planningTimeline: form.farmStatus === 'planning' ? form.timeline : undefined },
           confirmationAccepted: form.confirmed,
-          preferredLanguage: language,
+          notificationLanguage: language,
+          messagingConsent: form.messagingConsent,
         }),
       });
-      setRegistrationResult({ farmerId: response.farmerId, whatsappStatus: response.whatsappConfirmation?.status ?? 'not_configured' });
+      setRegistrationResult({ farmerId: response.farmerId });
       setForm(initialForm); setErrors({}); setTouched({});
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch (error) {
@@ -218,7 +220,7 @@ export function FarmerRegistrationPage() {
         </aside>
 
         <section className="registration-main">
-          {registrationResult ? <div className="registration-success" role="status"><span className="success-seal">✓</span><div className="eyebrow form-eyebrow">{t.registrationComplete}</div><h2>{t.successTitle}</h2><p>{t.successDescription}</p><p className={`whatsapp-confirmation whatsapp-confirmation-${registrationResult.whatsappStatus}`}>{registrationResult.whatsappStatus === 'sent' ? '✓' : 'i'} <span>{t[registrationResult.whatsappStatus === 'sent' ? 'whatsappConfirmationSent' : registrationResult.whatsappStatus === 'failed' ? 'whatsappConfirmationFailed' : registrationResult.whatsappStatus === 'skipped' ? 'whatsappConfirmationSkipped' : 'whatsappConfirmationNotConfigured']}</span></p><div className="farmer-id-card"><span>{t.farmerIdLabel}</span><strong>{registrationResult.farmerId}</strong><small>{t.keepId}</small></div><button className="button-submit" type="button" onClick={() => { setRegistrationResult(null); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>{t.registerAnother} <span>→</span></button></div> : <>
+          {registrationResult ? <div className="registration-success" role="status"><span className="success-seal">✓</span><div className="eyebrow form-eyebrow">{t.registrationComplete}</div><h2>{t.successTitle}</h2><p>{t.successDescription}</p><div className="farmer-id-card"><span>{t.farmerIdLabel}</span><strong>{registrationResult.farmerId}</strong><small>{t.keepId}</small></div><button className="button-submit" type="button" onClick={() => { setRegistrationResult(null); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>{t.registerAnother} <span>→</span></button></div> : <>
           <div className="form-heading"><div className="eyebrow form-eyebrow">{t.farmerOnboarding} <span>·</span> {t.minutes}</div><h2>{t.farmerRegistration}</h2><p>{t.registrationDescription}</p><p className="required-note"><Required label={t.required} /> {t.requiredFields}</p></div>
           {notice && <div className={`notice notice-${notice.type}`} role="status" aria-live="polite"><span>{notice.type === 'success' ? '✓' : '!'}</span><p>{t[notice.messageKey]}</p><button type="button" aria-label={t.dismissNotification} onClick={() => setNotice(null)}>×</button></div>}
 
@@ -255,6 +257,7 @@ export function FarmerRegistrationPage() {
             <section className="form-section confirmation-section" aria-labelledby="confirmation-heading">
               <div className="section-heading"><div><h3 id="confirmation-heading">{t.confirmation}</h3><p>{t.confirmationDescription}</p></div></div>
               <label className="confirmation-check"><input type="checkbox" checked={form.confirmed} onChange={(e) => setField('confirmed', e.target.checked)} /><span className="custom-checkbox">✓</span><span>{t.confirmationText} <Required label={t.required} /></span></label>{fieldError('confirmed') && <span className="field-error confirmation-error">{fieldError('confirmed')}</span>}
+              <label className="confirmation-check"><input type="checkbox" checked={form.messagingConsent} onChange={(e) => setField('messagingConsent', e.target.checked)} /><span className="custom-checkbox">✓</span><span>{t.messagingConsent}</span></label>
             </section>
             <div className="form-submit"><p>{t.communityMessage}</p><button className="button-submit" type="submit" disabled={submitting}>{submitting ? <><span className="spinner" /> {t.submittingRegistration}</> : <>{t.submitRegistration} <span>→</span></>}</button><span className="submit-lock">⌑ &nbsp;{t.secureHandling}</span></div>
           </form>

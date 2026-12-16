@@ -47,7 +47,7 @@ export function LoginPage() {
   return (
     <main className="login-page">
       <section className="login-art-panel"><div className="login-art-copy"><span className="login-orbit orbit-a"/><span className="login-orbit orbit-b"/><div className="login-overline"><span/> FARMERSDATA NETWORK</div><h1>Every strong<br />farm story starts<br />with <em>care.</em></h1><p>A thoughtful space to support the people growing our food and shaping a more connected future.</p><div className="login-art-rule"/><div className="login-art-note"><span>✳</span> Built for the people who grow our food</div></div><div className="login-art-footer">© {new Date().getFullYear()} FARMERSDATA</div></section>
-      <section className="login-form-panel"><div className="login-form-wrap"><a className="login-form-brand" href="/register" aria-label="firm.farm registration"><img src="/images/logo.jpeg" alt="firm.farm by firmcompute" /></a><div className="login-icon">⌑</div><div className="login-kicker">ADMIN PORTAL</div><h2>Welcome back</h2><p className="login-subtitle">Sign in to continue to your workspace.</p>
+      <section className="login-form-panel"><div className="login-form-wrap"><a className="login-form-brand" href="/register" aria-label="firm.farm registration"><img className="brand-logo" src="/images/logo.jpeg" alt="firm.farm by firmcompute" /></a><div className="login-kicker">ADMIN PORTAL</div><h2>Welcome back</h2><p className="login-subtitle">Sign in to continue to your workspace.</p>
         {notice && <div className="login-notice" role="status"><span>✓</span>{notice}</div>}
         {error && <div className="login-error" role="alert"><span>!</span>{error}</div>}
         <form className="login-form" onSubmit={(event) => void submit(event)} noValidate>

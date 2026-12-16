@@ -1,9 +1,11 @@
 import { createApp } from './app';
 import { connectDatabase, disconnectDatabase } from './config/db';
 import { env } from './config/env';
+import { startNotificationWorker } from './services/notification.service';
 
 async function bootstrap(): Promise<void> {
   await connectDatabase();
+  startNotificationWorker();
 
   const app = createApp();
   const server = app.listen(env.PORT, () => {
