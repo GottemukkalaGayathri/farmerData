@@ -10,6 +10,15 @@ export function createApp() {
   const app = express();
   const allowedOrigins = env.CORS_ORIGIN.split(',').map((origin) => origin.trim()).filter(Boolean);
 
+app.use(cors({
+  origin: [
+    "https://farmerdatafrontend.onrender.com"
+  ],
+  credentials: true,
+  methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+  allowedHeaders: ["Content-Type", "Authorization"]
+}));
+
 app.get("/", (req, res) => {
   res.status(200).json({
     success: true,
