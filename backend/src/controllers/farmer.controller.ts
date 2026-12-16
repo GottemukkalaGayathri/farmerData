@@ -2,7 +2,7 @@ import type { NextFunction, Request, Response } from 'express';
 import { AppError } from '../middleware/errorHandler';
 import * as farmerService from '../services/farmer.service';
 import type { CreateFarmerInput, UpdateFarmerInput } from '../types/farmer.types';
-import { checkDuplicates, createRegistration, getFarmerByFarmerId, getRegistrationNotification, type FarmerRegistrationInput } from '../services/farmer.service';
+import { checkDuplicates, createRegistration, deleteRegistrations, getFarmerByFarmerId, getRegistrationNotification, updateRegistration, type FarmerRegistrationInput } from '../services/farmer.service';
 import { enqueueRegistrationConfirmation } from '../services/whatsapp.service';
 
 /** Lists all farmers, with optional `region` query filtering. */
@@ -70,6 +70,29 @@ export async function retryFarmerNotificationHandler(req: Request, res: Response
     if (notification.status === 'sent') throw new AppError('This farmer notification is already marked as sent.', 409);
     const status = await enqueueRegistrationConfirmation(notification);
     res.json({ success: true, status });
+  } catch (err) { next(err); }
+}
+
+export async function updateAdminFarmerHandler(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const farmer = await updateRegistration(req.params.farmerId, req.body as FarmerRegistrationInput);
+    if (!farmer) throw new AppError('Farmer not found', 404);
+    res.json({ success: true, farmerId: farmer.farmerId, message: 'Farmer record updated successfully.' });
+  } catch (err) { next(err); }
+}
+
+export async function deleteAdminFarmerHandler(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const deletedCount = await deleteRegistrations([req.params.farmerId]);
+    if (!deletedCount) throw new AppError('Farmer not found', 404);
+    res.status(204).send();
+  } catch (err) { next(err); }
+}
+
+export async function bulkDeleteAdminFarmersHandler(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const deletedCount = await deleteRegistrations(req.body.farmerIds as string[]);
+    res.json({ success: true, deletedCount, message: `${deletedCount} farmer record(s) deleted.` });
   } catch (err) { next(err); }
 }
 

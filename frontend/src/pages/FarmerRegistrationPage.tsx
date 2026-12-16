@@ -196,7 +196,7 @@ export function FarmerRegistrationPage() {
   return (
     <main className={`registration-page ${language === 'te' ? 'registration-page-te' : ''}`} lang={language === 'te' ? 'te' : 'en'}>
       <header className="registration-topbar">
-        <a className="brand" href="/" aria-label="FarmersData home"><span className="brand-mark">F</span><span>Farmers<span className="brand-light">Data</span></span></a>
+        <a className="brand" href="/" aria-label="firm.farm home"><img className="brand-logo" src="/images/logo.jpeg" alt="firm.farm by firmcompute" /></a>
         <div className="registration-topbar-tools"><div className="registration-language-switch" role="group" aria-label={t.language}><button type="button" className={language === 'en' ? 'selected' : ''} aria-pressed={language === 'en'} onClick={() => changeLanguage('en')}>{t.english}</button><button type="button" className={language === 'te' ? 'selected' : ''} aria-pressed={language === 'te'} onClick={() => changeLanguage('te')}>{t.telugu}</button></div><span className="topbar-note"><span className="secure-dot" /> {t.publicRegistration}</span></div>
       </header>
 

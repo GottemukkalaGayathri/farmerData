@@ -2,13 +2,16 @@ import { Router } from 'express';
 import { z } from 'zod';
 import {
   checkDuplicateHandler,
+  bulkDeleteAdminFarmersHandler,
   createAdminFarmerHandler,
   createFarmerHandler,
   deleteFarmerHandler,
+  deleteAdminFarmerHandler,
   getFarmerByRegistrationIdHandler,
   listFarmersHandler,
   registerFarmerHandler,
   retryFarmerNotificationHandler,
+  updateAdminFarmerHandler,
   updateFarmerHandler,
 } from '../controllers/farmer.controller';
 import { validateBody } from '../middleware/validate';
@@ -61,12 +64,16 @@ const createFarmerSchema = z.object({
 });
 
 const updateFarmerSchema = createFarmerSchema.partial();
+const bulkDeleteSchema = z.object({ farmerIds: z.array(z.string().trim().min(1).max(40)).min(1).max(500) });
 const duplicateQuerySchema = z.object({ phoneNumber: phoneSchema.optional(), whatsappNumber: phoneSchema.optional(), email: emailSchema }).refine((value) => Boolean(value.phoneNumber || value.whatsappNumber || value.email), 'Provide at least one value to check.');
 
 export const farmerRouter = Router();
 
 farmerRouter.post('/register', validateBody(registerSchema), registerFarmerHandler);
 farmerRouter.post('/admin', requireAuth, requireRole('admin'), requirePasswordChanged, validateBody(registerSchema), createAdminFarmerHandler);
+farmerRouter.patch('/admin/:farmerId', requireAuth, requireRole('admin'), requirePasswordChanged, validateBody(registerSchema), updateAdminFarmerHandler);
+farmerRouter.delete('/admin/bulk', requireAuth, requireRole('admin'), requirePasswordChanged, validateBody(bulkDeleteSchema), bulkDeleteAdminFarmersHandler);
+farmerRouter.delete('/admin/:farmerId', requireAuth, requireRole('admin'), requirePasswordChanged, deleteAdminFarmerHandler);
 farmerRouter.post('/:farmerId/notification/retry', requireAuth, requireRole('admin'), requirePasswordChanged, retryFarmerNotificationHandler);
 farmerRouter.get('/check-duplicate', (req, res, next) => {
   const parsed = duplicateQuerySchema.safeParse(req.query);

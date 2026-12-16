@@ -16,7 +16,7 @@ export function AdminShell({ user, current, children }: AdminShellProps) {
   return (
     <div className="admin-page">
       <aside className="admin-sidebar">
-        <a className="admin-brand" href="/admin/dashboard"><span className="brand-mark">F</span><span>Farmers<span className="brand-light">Data</span></span></a>
+        <a className="admin-brand" href="/admin/dashboard" aria-label="firm.farm admin dashboard"><img className="brand-logo" src="/images/logo.jpeg" alt="firm.farm by firmcompute" /></a>
         <div className="admin-workspace"><span className="workspace-icon">⌂</span><span><strong>FarmersData</strong><small>Administration</small></span><span className="workspace-chevron">⌄</span></div>
         <p className="admin-nav-label">WORKSPACE</p>
         <nav className="admin-nav" aria-label="Admin navigation">
